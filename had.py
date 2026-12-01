@@ -16,7 +16,17 @@ class Had:
         self.barva_hlavy = "#27ae60"
 
     def zmen_smer(self, dx, dy):
+        smer_x, smer_y = self.smer
+        zmena_x = smer_x + dx
+        zmena_y = smer_y + dy
+        if zmena_x == 0 or zmena_y == 0:
+            return
+        
         self.smer = (dx, dy)
+
+    def narazil_do_steny(self, sirka, vyska):
+        x, y = self.telo[0]
+        return x >= sirka or x < 0 or y >= vyska or y < 0
 
     def vykresli(self, canvas: tk.Canvas):
         for i, (x, y) in enumerate(self.telo):
@@ -54,6 +64,12 @@ def main():
 
     def krok():
         had.pohni_se()
+        if had.narazil_do_steny(SLOUPCU, RADKU):
+            canvas.create_text(
+                sirka_px // 2, vyska_px // 2, fill="red", font=("Arial", -30),
+                text="Náraz do stěny!"
+            )
+            return
         canvas.delete("all")
         had.vykresli(canvas)
         root.after(150, krok)

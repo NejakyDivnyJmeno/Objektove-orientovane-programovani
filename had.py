@@ -6,14 +6,26 @@ RADKU = 15
 
 class Had:
     def __init__(self, start_x = 10, start_y = 7):
-        self.telo = [
+        self._telo = [
             (start_x, start_y), 
             (start_x - 1, start_y), 
             (start_x - 2, start_y), 
         ]
-        self.smer = (1, 0)
+        self._smer = (1, 0)
         self.barva = "#2ecc71"
         self.barva_hlavy = "#27ae60"
+
+    @property
+    def telo(self):
+        return self._telo.copy()
+
+    @property
+    def smer(self):
+        return self._smer
+
+    @property
+    def hlava(self):
+        return self._telo[0]
 
     def zmen_smer(self, dx, dy):
         smer_x, smer_y = self.smer
@@ -22,14 +34,14 @@ class Had:
         if zmena_x == 0 or zmena_y == 0:
             return
         
-        self.smer = (dx, dy)
+        self._smer = (dx, dy)
 
     def narazil_do_steny(self, sirka, vyska):
-        x, y = self.telo[0]
+        x, y = self._telo[0]
         return x >= sirka or x < 0 or y >= vyska or y < 0
 
     def vykresli(self, canvas: tk.Canvas):
-        for i, (x, y) in enumerate(self.telo):
+        for i, (x, y) in enumerate(self._telo):
             x1 = x * VELIKOST_POLE
             y1 = y * VELIKOST_POLE
             x2 = x1 + VELIKOST_POLE
@@ -40,11 +52,11 @@ class Had:
             )
 
     def pohni_se(self):
-        hlava_x, hlava_y = self.telo[0]
+        hlava_x, hlava_y = self._telo[0]
         dx, dy = self.smer
         nova_hlava = (hlava_x + dx, hlava_y + dy)
-        self.telo.insert(0, nova_hlava)
-        self.telo.pop()
+        self._telo.insert(0, nova_hlava)
+        self._telo.pop()
 
 def main():
     root = tk.Tk()

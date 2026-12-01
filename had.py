@@ -15,6 +15,9 @@ class Had:
         self.barva = "#2ecc71"
         self.barva_hlavy = "#27ae60"
 
+    def zmen_smer(self, dx, dy):
+        self.smer = (dx, dy)
+
     def vykresli(self, canvas: tk.Canvas):
         for i, (x, y) in enumerate(self.telo):
             x1 = x * VELIKOST_POLE
@@ -43,6 +46,11 @@ def main():
     canvas.pack()
 
     had = Had()
+
+    root.bind("<Up>", lambda e: had.zmen_smer(0, -1))
+    root.bind("<Down>", lambda e: had.zmen_smer(0, 1))
+    root.bind("<Left>", lambda e: had.zmen_smer(-1, 0))
+    root.bind("<Right>", lambda e: had.zmen_smer(1, 0))
 
     def krok():
         had.pohni_se()

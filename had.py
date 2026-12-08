@@ -1,3 +1,4 @@
+import random as rnd
 import tkinter as tk
 
 VELIKOST_POLE = 25
@@ -12,6 +13,7 @@ class Had:
             (start_x - 2, start_y), 
         ]
         self._smer = (1, 0)
+        self._ma_rust = False
         self.barva = "#2ecc71"
         self.barva_hlavy = "#27ae60"
 
@@ -27,6 +29,9 @@ class Had:
     def hlava(self):
         return self._telo[0]
 
+    def vyrost(self):
+        self._ma_rust = True
+
     def zmen_smer(self, dx, dy):
         smer_x, smer_y = self.smer
         zmena_x = smer_x + dx
@@ -40,6 +45,19 @@ class Had:
         x, y = self._telo[0]
         return x >= sirka or x < 0 or y >= vyska or y < 0
 
+    def narazil_do_sebe(self):
+        return self.hlava in self._telo[1:]
+
+    def pohni_se(self):
+        hlava_x, hlava_y = self._telo[0]
+        dx, dy = self.smer
+        nova_hlava = (hlava_x + dx, hlava_y + dy)
+        self._telo.insert(0, nova_hlava)
+        if self._ma_rust:
+            self._ma_rust = False
+        else:
+            self._telo.pop()
+
     def vykresli(self, canvas: tk.Canvas):
         for i, (x, y) in enumerate(self._telo):
             x1 = x * VELIKOST_POLE
@@ -51,42 +69,127 @@ class Had:
                 x1 + 1, y1 + 1, x2 - 1, y2 - 1, fill=barva, outline=""
             )
 
-    def pohni_se(self):
-        hlava_x, hlava_y = self._telo[0]
-        dx, dy = self.smer
-        nova_hlava = (hlava_x + dx, hlava_y + dy)
-        self._telo.insert(0, nova_hlava)
-        self._telo.pop()
+class Jidlo:
+    def __init__(self, sirka, vyska, obsazeno=None, barva="#e74c3c", body=1):
+        self.barva = barva
+        self._body = body
+        self._pozice = (0, 0)
+        self.presun_nahonde(sirka, vyska, obsazeno or [])
+
+    @property
+    def body(self):
+        return self._body
+
+    @property
+    def pozice(self):
+        return self._pozice
+
+    def presun_nahonde(self, sirka, vyska, obsazeno):
+        volne = [
+            (x, y)
+            for x in range(sirka)
+            for y in range(vyska)
+            if (x, y) not in obsazeno
+        ]
+        if volne:
+            self._pozice = rnd.choice(volne)
+
+    def vykresli(self, canvas: tk.Canvas):
+        x, y = self._pozice
+        x1 = x * VELIKOST_POLE + 3
+        y1 = y * VELIKOST_POLE + 3
+        x2 = x1 + VELIKOST_POLE - 6
+        y2 = y1 + VELIKOST_POLE - 6
+        canvas.create_oval(x1, y1, x2, y2, fill=self.barva, outline="")
+
+class Hra:
+    def __init__(self, root: tk.Tk):
+        self._root = root
+        self._sirka = SLOUPCU
+        self._vyska = RADKU
+        self._prodleva = 150 # ms
+
+        sirka_px = SLOUPCU * VELIKOST_POLE
+        vyska_px = RADKU * VELIKOST_POLE
+        self._canvas = tk.Canvas(root, width=sirka_px, height=vyska_px, bg="#1e272e")
+        self._canvas.pack()
+
+        self._restart()
+
+        root.bind("<Up>", lambda e: self._had.zmen_smer(0, -1))
+        root.bind("<Down>", lambda e: self._had.zmen_smer(0, 1))
+        root.bind("<Left>", lambda e: self._had.zmen_smer(-1, 0))
+        root.bind("<Right>", lambda e: self._had.zmen_smer(1, 0))
+        root.bind("r", lambda e: self._restart_pokud_konec())
+
+    def _restart_pokud_konec(self):
+        if not self._bezi:
+            self._restart()
+
+    def _restart(self):
+        self._had = Had()
+        self._jidlo = Jidlo(self._sirka, self._vyska, self._had.telo)
+        self._skore = 0
+        self._bezi = True
+        self.smycka()
+
+    def _aktualizuj(self):
+        self._had.pohni_se()
+        if (
+            self._had.narazil_do_steny(SLOUPCU, RADKU)
+            or self._had.narazil_do_sebe()
+        ):
+            self._bezi = False
+            return
+        if self._had.hlava == self._jidlo.pozice:
+            self._had.vyrost()
+            self._pridej_body(self._jidlo.body)
+            self._jidlo.presun_nahonde(self._sirka, self._vyska, self._had.telo)
+
+    def _pridej_body(self, pocet):
+        if pocet > 0:
+             self._skore += pocet
+
+    def _vykresli(self):
+        self._canvas.delete("all")
+        self._jidlo.vykresli(self._canvas)
+        self._had.vykresli(self._canvas)
+        self._vykresli_skore()
+        if not self._bezi:
+            self._vykresli_gameover()
+
+    def _vykresli_skore(self):
+        self._canvas.create_text(
+            10,
+            10,
+            anchor="nw",
+            text=f"Skóre: {self._skore}",
+            fill="white",
+            font=("Arial", -16, "bold")
+        )
+
+    def _vykresli_gameover(self):
+        self._canvas.create_text(
+            self._sirka * VELIKOST_POLE // 2,
+            self._vyska * VELIKOST_POLE // 2,
+            fill="#ff6b6b",
+            font=("Arial", -30, "bold"),
+            text="Konec hry"
+        )
+
+    def smycka(self):
+        if self._bezi:
+            self._aktualizuj()
+        self._vykresli() # Jelikož hra zaznamená náraz do stěny až po přesunutí hada do stěny, metoda _vykresli vždy konec vykreslí hada ve stěně
+        if self._bezi:
+            self._root.after(self._prodleva, self.smycka)
 
 def main():
     root = tk.Tk()
     root.title("Had")
 
-    sirka_px = SLOUPCU * VELIKOST_POLE
-    vyska_px = RADKU * VELIKOST_POLE
-    canvas = tk.Canvas(root, width=sirka_px, height=vyska_px, bg="#1e272e")
-    canvas.pack()
+    hra = Hra(root)
 
-    had = Had()
-
-    root.bind("<Up>", lambda e: had.zmen_smer(0, -1))
-    root.bind("<Down>", lambda e: had.zmen_smer(0, 1))
-    root.bind("<Left>", lambda e: had.zmen_smer(-1, 0))
-    root.bind("<Right>", lambda e: had.zmen_smer(1, 0))
-
-    def krok():
-        had.pohni_se()
-        if had.narazil_do_steny(SLOUPCU, RADKU):
-            canvas.create_text(
-                sirka_px // 2, vyska_px // 2, fill="red", font=("Arial", -30),
-                text="Náraz do stěny!"
-            )
-            return
-        canvas.delete("all")
-        had.vykresli(canvas)
-        root.after(150, krok)
-
-    krok()
     root.mainloop()
 
 if __name__ == "__main__":

@@ -107,7 +107,6 @@ class Hra:
         self._root = root
         self._sirka = SLOUPCU
         self._vyska = RADKU
-        self._prodleva = 150 # ms
 
         sirka_px = SLOUPCU * VELIKOST_POLE
         vyska_px = RADKU * VELIKOST_POLE
@@ -120,18 +119,20 @@ class Hra:
         root.bind("<Down>", lambda e: self._had.zmen_smer(0, 1))
         root.bind("<Left>", lambda e: self._had.zmen_smer(-1, 0))
         root.bind("<Right>", lambda e: self._had.zmen_smer(1, 0))
-        root.bind("r", lambda e: self._restart_pokud_konec())
+        root.bind("<r>", lambda e: self._restart_pokud_konec())
+        root.bind("<R>", lambda e: self._restart_pokud_konec())
 
     def _restart_pokud_konec(self):
         if not self._bezi:
             self._restart()
+            self.smycka()
 
     def _restart(self):
         self._had = Had()
         self._jidlo = Jidlo(self._sirka, self._vyska, self._had.telo)
         self._skore = 0
+        self._prodleva = 150 # ms
         self._bezi = True
-        self.smycka()
 
     def _aktualizuj(self):
         self._had.pohni_se()
@@ -148,7 +149,8 @@ class Hra:
 
     def _pridej_body(self, pocet):
         if pocet > 0:
-             self._skore += pocet
+            self._skore += pocet
+            self._prodleva = max(75, self._prodleva - 4 * pocet)
 
     def _vykresli(self):
         self._canvas.delete("all")
@@ -189,6 +191,7 @@ def main():
     root.title("Had")
 
     hra = Hra(root)
+    hra.smycka()
 
     root.mainloop()
 

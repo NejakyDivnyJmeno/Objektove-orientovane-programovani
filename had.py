@@ -13,7 +13,7 @@ class Had:
             (start_x - 2, start_y), 
         ]
         self._smer = (1, 0)
-        self._ma_rust = False
+        self._rust_zbyva = 0
         self.barva = "#2ecc71"
         self.barva_hlavy = "#27ae60"
 
@@ -29,8 +29,9 @@ class Had:
     def hlava(self):
         return self._telo[0]
 
-    def vyrost(self):
-        self._ma_rust = True
+    def vyrost(self, o_kolik=1):
+        if o_kolik > 0:
+            self._rust_zbyva += o_kolik
 
     def zmen_smer(self, dx, dy):
         smer_x, smer_y = self.smer
@@ -53,8 +54,8 @@ class Had:
         dx, dy = self.smer
         nova_hlava = (hlava_x + dx, hlava_y + dy)
         self._telo.insert(0, nova_hlava)
-        if self._ma_rust:
-            self._ma_rust = False
+        if self._rust_zbyva > 0:
+            self._rust_zbyva -= 1
         else:
             self._telo.pop()
 
@@ -102,6 +103,47 @@ class Jidlo:
         y2 = y1 + VELIKOST_POLE - 6
         canvas.create_oval(x1, y1, x2, y2, fill=self.barva, outline="")
 
+class BonusoveJidlo(Jidlo):
+    def __init__(self, sirka, vyska, obsazeno=None, barva="#f1c40f", body=3):
+        super().__init__(sirka, vyska, obsazeno, barva, body)
+        self._rust = 2
+
+    @property
+    def rust(self):
+        return self._rust
+
+    def vykresli(self, canvas: tk.Canvas):
+        x, y = self._pozice
+        cx = x * VELIKOST_POLE + VELIKOST_POLE // 2
+        cy = y * VELIKOST_POLE + VELIKOST_POLE // 2
+        r = VELIKOST_POLE // 2 - 3
+        canvas.create_polygon(
+            cx, cy - r,
+            cx + r, cy,
+            cx, cy + r,
+            cx - r, cy,
+            fill=self.barva,
+            outline=""
+        )
+
+class ZrychlujiciJidlo(Jidlo):
+    def __init__(self, sirka, vyska, obsazeno=None, barva="#1abc9c", body=2):
+        super().__init__(sirka, vyska, obsazeno, barva, body)
+        self._vyrost = 10
+
+    def vykresli(self, canvas: tk.Canvas):
+        x, y = self._pozice
+        cx = x * VELIKOST_POLE + 4
+        cy = y * VELIKOST_POLE + 4
+        r = VELIKOST_POLE // 2 - 3
+        canvas.create_polygon(
+            cx, cy - r * 2,
+            cx + r, cy,
+            cx - r, cy,
+            fill=self.barva,
+            outline=""
+        )
+
 class Hra:
     def __init__(self, root: tk.Tk):
         self._root = root
@@ -122,17 +164,23 @@ class Hra:
         root.bind("<r>", lambda e: self._restart_pokud_konec())
         root.bind("<R>", lambda e: self._restart_pokud_konec())
 
+    def _restart(self):
+        self._had = Had()
+        self._jidlo = Jidlo(self._sirka, self._vyska, self._had.telo)
+        self._bonus = BonusoveJidlo(
+            self._sirka, self._vyska, self._had.telo + [self._jidlo.pozice]
+        )
+        self._zrychlujici = ZrychlujiciJidlo(
+            self._sirka, self._vyska, self._had.telo + [self._jidlo.pozice]
+        )
+        self._skore = 0
+        self._prodleva = 150 # ms
+        self._bezi = True
+
     def _restart_pokud_konec(self):
         if not self._bezi:
             self._restart()
             self.smycka()
-
-    def _restart(self):
-        self._had = Had()
-        self._jidlo = Jidlo(self._sirka, self._vyska, self._had.telo)
-        self._skore = 0
-        self._prodleva = 150 # ms
-        self._bezi = True
 
     def _aktualizuj(self):
         self._had.pohni_se()
@@ -145,7 +193,22 @@ class Hra:
         if self._had.hlava == self._jidlo.pozice:
             self._had.vyrost()
             self._pridej_body(self._jidlo.body)
-            self._jidlo.presun_nahonde(self._sirka, self._vyska, self._had.telo)
+            self._jidlo.presun_nahonde(
+                self._sirka, self._vyska, self._had.telo + [self._bonus.pozice] + [self._zrychlujici.pozice]
+            )
+        elif self._had.hlava == self._bonus.pozice:
+            self._had.vyrost(self._bonus.rust)
+            self._pridej_body(self._bonus.body)
+            self._bonus.presun_nahonde(
+                self._sirka, self._vyska, self._had.telo + [self._jidlo.pozice] + [self._zrychlujici.pozice]
+            )
+        elif self._had.hlava == self._zrychlujici.pozice:
+            self._prodleva = max(75, self._prodleva - self._zrychlujici._vyrost)
+            self._had.vyrost()
+            self._pridej_body(self._zrychlujici.body)
+            self._zrychlujici.presun_nahonde(
+                self._sirka, self._vyska, self._had.telo + [self._jidlo.pozice] + [self._bonus.pozice]
+            )
 
     def _pridej_body(self, pocet):
         if pocet > 0:
@@ -155,6 +218,8 @@ class Hra:
     def _vykresli(self):
         self._canvas.delete("all")
         self._jidlo.vykresli(self._canvas)
+        self._bonus.vykresli(self._canvas)
+        self._zrychlujici.vykresli(self._canvas)
         self._had.vykresli(self._canvas)
         self._vykresli_skore()
         if not self._bezi:

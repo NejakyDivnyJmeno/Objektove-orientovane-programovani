@@ -70,8 +70,8 @@ class Had:
                 x1 + 1, y1 + 1, x2 - 1, y2 - 1, fill=barva, outline=""
             )
 
-class Jidlo:
-    def __init__(self, sirka, vyska, obsazeno=None, barva="#e74c3c", body=1):
+class HerniPrvek:
+    def __init__(self, sirka, vyska, obsazeno=None, barva="#ffffff", body=0):
         self.barva = barva
         self._body = body
         self._pozice = (0, 0)
@@ -101,7 +101,27 @@ class Jidlo:
         y1 = y * VELIKOST_POLE + 3
         x2 = x1 + VELIKOST_POLE - 6
         y2 = y1 + VELIKOST_POLE - 6
+        canvas.create_rectangle(x1, y1, x2, y2, fill=self.barva, outline="")
+
+    def pri_kolizi(self, hra):
+        pass
+
+class Jidlo(HerniPrvek):
+    def __init__(self, sirka, vyska, obsazeno=None, barva="#e74c3c", body=1):
+        super().__init__(sirka, vyska, obsazeno, barva, body)
+
+    def vykresli(self, canvas: tk.Canvas):
+        x, y = self._pozice
+        x1 = x * VELIKOST_POLE + 3
+        y1 = y * VELIKOST_POLE + 3
+        x2 = x1 + VELIKOST_POLE - 6
+        y2 = y1 + VELIKOST_POLE - 6
         canvas.create_oval(x1, y1, x2, y2, fill=self.barva, outline="")
+
+    def pri_kolizi(self, hra):
+        hra.had.vyrost()
+        hra.pridej_body(self._body)
+        self.presun_nahonde(hra.sirka, hra.vyska, hra.obsazene_pozice())
 
 class BonusoveJidlo(Jidlo):
     def __init__(self, sirka, vyska, obsazeno=None, barva="#f1c40f", body=3):
@@ -126,6 +146,11 @@ class BonusoveJidlo(Jidlo):
             outline=""
         )
 
+    def pri_kolizi(self, hra):
+        hra.had.vyrost(self._rust)
+        hra.pridej_body(self._body)
+        self.presun_nahonde(hra.sirka, hra.vyska, hra.obsazene_pozice())
+
 class ZrychlujiciJidlo(Jidlo):
     def __init__(self, sirka, vyska, obsazeno=None, barva="#1abc9c", body=2):
         super().__init__(sirka, vyska, obsazeno, barva, body)
@@ -143,6 +168,11 @@ class ZrychlujiciJidlo(Jidlo):
             fill=self.barva,
             outline=""
         )
+
+    def pri_kolizi(self, hra):
+        hra.had.vyrost()
+        hra.pridej_body(self._body, self._zrychleni)
+        self.presun_nahonde(hra.sirka, hra.vyska, hra.obsazene_pozice())
 
 class Hra:
     def __init__(self, root: tk.Tk):
@@ -177,6 +207,21 @@ class Hra:
         self._prodleva = 150 # ms
         self._bezi = True
 
+    @property
+    def had(self):
+        return self._had.copy()
+
+    @property
+    def sirka(self):
+        return self._sirka
+
+    @property
+    def vyska(self):
+        return self._vyska
+
+    def obsazene_pozice():
+        pass
+
     def _restart_pokud_konec(self):
         if not self._bezi:
             self._restart()
@@ -192,28 +237,28 @@ class Hra:
             return
         if self._had.hlava == self._jidlo.pozice:
             self._had.vyrost()
-            self._pridej_body(self._jidlo.body)
+            self.pridej_body(self._jidlo.body)
             self._jidlo.presun_nahonde(
                 self._sirka, self._vyska, self._had.telo + [self._bonus.pozice] + [self._zrychlujici.pozice]
             )
         elif self._had.hlava == self._bonus.pozice:
             self._had.vyrost(self._bonus.rust)
-            self._pridej_body(self._bonus.body)
+            self.pridej_body(self._bonus.body)
             self._bonus.presun_nahonde(
                 self._sirka, self._vyska, self._had.telo + [self._jidlo.pozice] + [self._zrychlujici.pozice]
             )
         elif self._had.hlava == self._zrychlujici.pozice:
             self._prodleva = max(75, self._prodleva - self._zrychlujici._vyrost)
             self._had.vyrost()
-            self._pridej_body(self._zrychlujici.body)
+            self.pridej_body(self._zrychlujici.body)
             self._zrychlujici.presun_nahonde(
                 self._sirka, self._vyska, self._had.telo + [self._jidlo.pozice] + [self._bonus.pozice]
             )
 
-    def _pridej_body(self, pocet):
+    def pridej_body(self, pocet, zrychleni=0):
         if pocet > 0:
             self._skore += pocet
-            self._prodleva = max(75, self._prodleva - 4 * pocet)
+            self._prodleva = max(75, self._prodleva - 4 * pocet - zrychleni)
 
     def _vykresli(self):
         self._canvas.delete("all")

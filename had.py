@@ -133,13 +133,13 @@ class ZrychlujiciJidlo(Jidlo):
 
     def vykresli(self, canvas: tk.Canvas):
         x, y = self._pozice
-        cx = x * VELIKOST_POLE + 4
-        cy = y * VELIKOST_POLE + 4
+        cx = x * VELIKOST_POLE + VELIKOST_POLE // 2
+        cy = y * VELIKOST_POLE +  VELIKOST_POLE // 2
         r = VELIKOST_POLE // 2 - 3
         canvas.create_polygon(
-            cx, cy - r * 2,
-            cx + r, cy,
-            cx - r, cy,
+            cx, cy - r,
+            cx + r, cy + r / 1.5,
+            cx - r, cy + r / 1.5,
             fill=self.barva,
             outline=""
         )
